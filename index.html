@@ -1017,8 +1017,57 @@
 
 
 
+    // 5. Preservação de gclid/gbraid/wbraid e UTMs nos checkouts Logzz + marcação de fluxo legítimo
+    function initAttributionAndCheckoutLinks() {
+      var trackedKeys = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'];
+      var currentParams = new URLSearchParams(window.location.search);
+      var collected = {};
+
+      try {
+        var saved = JSON.parse(sessionStorage.getItem('bc_attribution_params') || '{}');
+        if (saved && typeof saved === 'object') {
+          trackedKeys.forEach(function (k) {
+            if (saved[k]) collected[k] = saved[k];
+          });
+        }
+      } catch (e) {}
+
+      trackedKeys.forEach(function (k) {
+        var v = currentParams.get(k);
+        if (v) collected[k] = v;
+      });
+
+      var keysToForward = Object.keys(collected);
+      if (keysToForward.length > 0) {
+        try {
+          sessionStorage.setItem('bc_attribution_params', JSON.stringify(collected));
+        } catch (e) {}
+      }
+
+      var checkoutLinks = document.querySelectorAll('a[href*="entrega.logzz.com.br"]');
+      checkoutLinks.forEach(function (link) {
+        if (keysToForward.length > 0) {
+          try {
+            var url = new URL(link.href);
+            keysToForward.forEach(function (k) {
+              if (!url.searchParams.has(k)) {
+                url.searchParams.set(k, collected[k]);
+              }
+            });
+            link.href = url.toString();
+          } catch (e) {}
+        }
+        link.addEventListener('click', function () {
+          try {
+            localStorage.setItem('bc_checkout_initiated_at', String(Date.now()));
+          } catch (e) {}
+        });
+      });
+    }
+
     // Inicialização ao carregar o DOM
     document.addEventListener('DOMContentLoaded', function () {
+      initAttributionAndCheckoutLinks();
       const countdownElement = document.getElementById('countdown-timer');
       if (countdownElement) {
         startTimer(14 * 60 + 59, countdownElement);

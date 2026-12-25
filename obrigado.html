@@ -8,6 +8,76 @@
     gtag('js', new Date());
   </script>
 
+  <!-- Event snippet for Short Cinta - Pedido COD conversion page -->
+  <script>
+    (function () {
+      var SEND_TO = 'AW-18044356600/ikUnCNjm1dQdEPiPnJxD';
+      var params = new URLSearchParams(window.location.search);
+
+      var idKeys = ['transaction_id', 'order_id', 'order', 'pedido', 'code', 'sale_id', 'sale_code', 'id'];
+      var transactionId = '';
+      for (var i = 0; i < idKeys.length; i++) {
+        var val = params.get(idKeys[i]);
+        if (val && val.trim()) {
+          transactionId = val.trim();
+          break;
+        }
+      }
+
+      var ref = (document.referrer || '').toLowerCase();
+      var fromLogzz = ref.indexOf('logzz.com.br') !== -1;
+      var hasOrderParam = transactionId !== '';
+      var hasRecentCheckout = false;
+      try {
+        var ts = parseInt(localStorage.getItem('bc_checkout_initiated_at') || '0', 10);
+        if (ts && (Date.now() - ts) <= 2 * 60 * 60 * 1000) {
+          hasRecentCheckout = true;
+        }
+      } catch (e) {}
+
+      var isDryRunDebug = params.get('debug_conversion') === '1';
+
+      var dedupKey = transactionId
+        ? 'bc_cod_conv_fired_' + transactionId
+        : 'bc_cod_conv_fired_session';
+      var alreadyFired = false;
+      try {
+        alreadyFired = (transactionId ? localStorage.getItem(dedupKey) : sessionStorage.getItem(dedupKey)) === '1';
+      } catch (e) {}
+
+      var payload = {
+        'send_to': SEND_TO,
+        'transaction_id': transactionId
+      };
+
+      if (isDryRunDebug) {
+        window.__bcConversionDebug = {
+          mode: 'dry_run_debug',
+          wouldFire: !alreadyFired && (fromLogzz || hasOrderParam || hasRecentCheckout),
+          alreadyFired: alreadyFired,
+          signals: { fromLogzz: fromLogzz, hasOrderParam: hasOrderParam, hasRecentCheckout: hasRecentCheckout },
+          payload: payload
+        };
+        if (window.console && console.info) {
+          console.info('[Brasil Cintas Conversion Debug - Dry Run]', window.__bcConversionDebug);
+        }
+        return;
+      }
+
+      if (!alreadyFired && (fromLogzz || hasOrderParam || hasRecentCheckout)) {
+        gtag('event', 'conversion', payload);
+        try {
+          if (transactionId) {
+            localStorage.setItem(dedupKey, '1');
+          } else {
+            sessionStorage.setItem(dedupKey, '1');
+          }
+          localStorage.removeItem('bc_checkout_initiated_at');
+        } catch (e) {}
+      }
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pedido Confirmado! 🎉 | Brasil Cintas</title>
