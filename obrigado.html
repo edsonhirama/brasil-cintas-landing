@@ -10,7 +10,7 @@
     gtag('config', 'AW-18664378468');
   </script>
 
-  <!-- Event snippet for Short Cinta Modelador - COD conversion page (Redirect Logzz: ?bc_retorno=pedido) -->
+  <!-- Event snippet for Short Cinta Modelador - COD conversion page -->
   <script>
     (function () {
       var SEND_TO = 'AW-18664378468/GwokCJiIxdkdEOSg78NF';
@@ -31,10 +31,7 @@
       } catch (e) {}
       var isReloadOrHistory = (navType === 'reload' || navType === 'back_forward');
 
-      // 2. Exige marcador oficial de retorno da Logzz (?bc_retorno=pedido)
-      var hasReturnMarker = params.get('bc_retorno') === 'pedido';
-
-      // 3. Exige clique recente no checkout gravado por index.html (bc_checkout_initiated_at)
+      // 2. Exige clique recente no checkout gravado por index.html (bc_checkout_initiated_at)
       var hasRecentCheckoutClick = false;
       try {
         var ts = parseInt(localStorage.getItem('bc_checkout_initiated_at') || '0', 10);
@@ -43,7 +40,7 @@
         }
       } catch (e) {}
 
-      // 4. Extrai transaction_id real se fornecido pela Logzz na URL (nunca inventa IDs)
+      // 3. Extrai transaction_id real se fornecido pela Logzz na URL (nunca inventa IDs)
       var idKeys = ['transaction_id', 'order_id', 'order', 'pedido', 'code', 'sale_id', 'sale_code', 'id'];
       var transactionId = '';
       for (var i = 0; i < idKeys.length; i++) {
@@ -54,7 +51,7 @@
         }
       }
 
-      // 5. Deduplicação contra recarregamento, revisitas e disparos duplicados
+      // 4. Deduplicação contra recarregamento, revisitas e disparos duplicados
       var idDedupKey = transactionId ? ('bc_cod_conv_AW18664378468_' + transactionId) : '';
       var sessionDedupKey = 'bc_cod_conv_AW18664378468_session';
       var alreadyFired = false;
@@ -72,16 +69,14 @@
         'transaction_id': transactionId
       };
 
-      var shouldFire = !isReloadOrHistory && !alreadyFired && hasReturnMarker && hasRecentCheckoutClick;
+      var shouldFire = !isReloadOrHistory && !alreadyFired && hasRecentCheckoutClick;
 
       if (isDryRunDebug) {
         window.__bcConversionDebug = {
           mode: 'dry_run_debug_simulated',
-          method: 'logzz_redirect_bc_retorno',
           wouldFire: shouldFire,
           navType: navType,
           signals: {
-            hasReturnMarker: hasReturnMarker,
             hasRecentCheckoutClick: hasRecentCheckoutClick,
             isReloadOrHistory: isReloadOrHistory,
             alreadyFired: alreadyFired
