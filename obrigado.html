@@ -10,18 +10,15 @@
     gtag('config', 'AW-18664378468');
   </script>
 
-  <!-- Event snippet for Short Cinta Modelador - COD (Fonte exclusiva: Pixel Nativo Logzz) -->
+  <!-- Event snippet for Short Cinta Modelador - COD conversion page (Redirect Logzz: ?bc_retorno=pedido) -->
   <script>
     (function () {
       var SEND_TO = 'AW-18664378468/GwokCJiIxdkdEOSg78NF';
-      // A Logzz não fornece confirmação criptográfica/verificável no redirecionamento estático.
-      // Portanto, a fonte exclusiva da conversão é o Pixel Nativo da Logzz (disparo client-side em /obrigado desativado).
-      var CONVERSION_SOURCE = 'logzz_native_pixel';
-      var OBRIGADO_CLIENT_CONVERSION_ENABLED = false;
-
+      var CHECKOUT_TTL_MS = 2 * 60 * 60 * 1000;
       var params = new URLSearchParams(window.location.search);
       var isDryRunDebug = params.get('debug_conversion') === '1';
 
+      // 1. Bloqueio de reload e navegação pelo histórico (back/forward)
       var navType = 'navigate';
       try {
         var navEntries = performance.getEntriesByType && performance.getEntriesByType('navigation');
@@ -32,26 +29,80 @@
           if (performance.navigation.type === 2) navType = 'back_forward';
         }
       } catch (e) {}
+      var isReloadOrHistory = (navType === 'reload' || navType === 'back_forward');
+
+      // 2. Exige marcador oficial de retorno da Logzz (?bc_retorno=pedido)
+      var hasReturnMarker = params.get('bc_retorno') === 'pedido';
+
+      // 3. Exige clique recente no checkout gravado por index.html (bc_checkout_initiated_at)
+      var hasRecentCheckoutClick = false;
+      try {
+        var ts = parseInt(localStorage.getItem('bc_checkout_initiated_at') || '0', 10);
+        if (ts > 0 && (Date.now() - ts) <= CHECKOUT_TTL_MS) {
+          hasRecentCheckoutClick = true;
+        }
+      } catch (e) {}
+
+      // 4. Extrai transaction_id real se fornecido pela Logzz na URL (nunca inventa IDs)
+      var idKeys = ['transaction_id', 'order_id', 'order', 'pedido', 'code', 'sale_id', 'sale_code', 'id'];
+      var transactionId = '';
+      for (var i = 0; i < idKeys.length; i++) {
+        var val = params.get(idKeys[i]);
+        if (val && val.trim()) {
+          transactionId = val.trim();
+          break;
+        }
+      }
+
+      // 5. Deduplicação contra recarregamento, revisitas e disparos duplicados
+      var idDedupKey = transactionId ? ('bc_cod_conv_AW18664378468_' + transactionId) : '';
+      var sessionDedupKey = 'bc_cod_conv_AW18664378468_session';
+      var alreadyFired = false;
+      try {
+        if (idDedupKey && localStorage.getItem(idDedupKey) === '1') {
+          alreadyFired = true;
+        }
+        if (sessionStorage.getItem(sessionDedupKey) === '1') {
+          alreadyFired = true;
+        }
+      } catch (e) {}
+
+      var payload = {
+        'send_to': SEND_TO,
+        'transaction_id': transactionId
+      };
+
+      var shouldFire = !isReloadOrHistory && !alreadyFired && hasReturnMarker && hasRecentCheckoutClick;
 
       if (isDryRunDebug) {
         window.__bcConversionDebug = {
           mode: 'dry_run_debug_simulated',
-          conversionSource: CONVERSION_SOURCE,
-          obrigadoClientConversionEnabled: OBRIGADO_CLIENT_CONVERSION_ENABLED,
-          wouldFire: false,
+          method: 'logzz_redirect_bc_retorno',
+          wouldFire: shouldFire,
           navType: navType,
-          reason: 'client_conversion_disabled_use_logzz_native_pixel',
-          send_to: SEND_TO
+          signals: {
+            hasReturnMarker: hasReturnMarker,
+            hasRecentCheckoutClick: hasRecentCheckoutClick,
+            isReloadOrHistory: isReloadOrHistory,
+            alreadyFired: alreadyFired
+          },
+          payload: payload
         };
         if (window.console && console.info) {
-          console.info('[Brasil Cintas Tracking Debug]', window.__bcConversionDebug);
+          console.info('[Brasil Cintas Conversion Debug - Dry Run]', window.__bcConversionDebug);
         }
+        return;
       }
 
-      // Nunca dispara conversão por acesso direto, URL arbitrária, referrer, storage, reload ou histórico.
-      // O evento AW-18664378468/GwokCJiIxdkdEOSg78NF deve ser disparado exclusivamente pelo Pixel Nativo da Logzz.
-      if (!OBRIGADO_CLIENT_CONVERSION_ENABLED) {
-        return;
+      if (shouldFire) {
+        gtag('event', 'conversion', payload);
+        try {
+          if (idDedupKey) {
+            localStorage.setItem(idDedupKey, '1');
+          }
+          sessionStorage.setItem(sessionDedupKey, '1');
+          localStorage.removeItem('bc_checkout_initiated_at');
+        } catch (e) {}
       }
     })();
   </script>
